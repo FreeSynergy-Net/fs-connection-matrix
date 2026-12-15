@@ -30,9 +30,16 @@ pub fn ordinary(path: &str) -> Reply {
     Reply::json(404, &json!({"errcode": "M_NOT_FOUND", "error": "no"}))
 }
 
+/// The request timeout of the test accounts; the hard end of one SDK call is eight times this.
+pub const REQUEST_TIMEOUT: Duration = Duration::from_secs(2);
+
 pub fn account(server: &Server) -> MatrixAccount {
+    account_within(server, REQUEST_TIMEOUT)
+}
+
+pub fn account_within(server: &Server, timeout: Duration) -> MatrixAccount {
     let mut account = MatrixAccount::new(server.url(), USER);
-    account.request_timeout = Duration::from_secs(2);
+    account.request_timeout = timeout;
     account
 }
 
@@ -130,9 +137,15 @@ pub fn is_check(path: &str) -> bool {
 
 /// A provider logged in at this server, on a store of its own.
 pub async fn provider(server: &Server) -> MatrixProvider {
+    provider_within(server, REQUEST_TIMEOUT).await
+}
+
+/// The same with another request timeout, for a test whose one answer is big (a slow runner reads
+/// it slowly; the bound under test is a count, not a time).
+pub async fn provider_within(server: &Server, timeout: Duration) -> MatrixProvider {
     let store = support::fresh_store().await;
     MatrixProvider::login(
-        account(server),
+        account_within(server, timeout),
         &fs_connection_matrix::Password::new("pw"),
         store,
     )

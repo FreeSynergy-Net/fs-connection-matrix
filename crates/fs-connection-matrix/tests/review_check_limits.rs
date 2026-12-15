@@ -2,13 +2,18 @@
 
 mod review_common;
 
+use std::time::Duration;
+
 use fs_message::Provider;
 use review_common::support::server::{Reply, Server};
 use review_common::{
     answer, cursor_json, ids, is_check, is_room, login, messages_for, ordinary, page, plain,
-    provider, room_id, timeline,
+    provider, provider_within, room_id, timeline,
 };
 use serde_json::json;
+
+/// Request timeout for the flood test (the hard end of one call is eight times this).
+const FLOOD_REQUEST_TIMEOUT: Duration = Duration::from_secs(15);
 
 fn nothing() -> Reply {
     page(&[])
@@ -34,7 +39,8 @@ async fn checks_are_bounded_under_an_invitation_flood() {
         p => ordinary(p),
     })
     .await;
-    let provider = provider(&server).await;
+    // One answer of 1000 invitations: a slow runner needs far more than the default hard end.
+    let provider = provider_within(&server, FLOOD_REQUEST_TIMEOUT).await;
     let one = provider.fetch(None).await.unwrap();
     let two = provider.fetch(one.next.as_ref()).await.unwrap();
     let asked = server
