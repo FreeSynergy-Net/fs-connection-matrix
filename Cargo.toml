@@ -1,0 +1,15 @@
+[workspace]
+resolver = "2"
+members = ["crates/fs-connection-matrix"]
+
+[workspace.package]
+version = "0.0.1"
+authors = ["FreeSynergy <support@freesynergy.net>"]
+repository = "https://github.com/FreeSynergy-Net/fs-connection-matrix"
+edition = "2024"
+license = "MIT OR Apache-2.0"
+rust-version = "1.96"
+
+# Dependencies optimised in debug builds, as in the sibling repos.
+[profile.dev.package."*"]
+opt-level = 2
