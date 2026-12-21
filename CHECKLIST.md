@@ -9,3 +9,4 @@
 - [ ] Not a module yet: implement the ONE module trait or extend a base (CLAUDE.md §7a.5) after the provider contract exists.
 - [ ] Files over 200 lines (check_rust_rules warnings, 4): split when touched.
 - [ ] Move the first-slice branch to `main` after review.
+- [ ] 21.12. Matrix connection move from legacy messages · Move fs-messages-matrix (10,517 lines, matrix-sdk pinned to 0.19.1) after reading the cooperation plan and the connection contract; limits profile and limiter hook, no bridge assumptions
