@@ -10,3 +10,4 @@
 - [ ] Files over 200 lines (check_rust_rules warnings, 4): split when touched.
 - [ ] Move the first-slice branch to `main` after review.
 - [ ] 21.12. Matrix connection move from legacy messages · Move fs-messages-matrix (10,517 lines, matrix-sdk pinned to 0.19.1) after reading the cooperation plan and the connection contract; limits profile and limiter hook, no bridge assumptions
+- [ ] 21.12. Matrix connection initial slice has no main · The initial slice branch must become main from its first slice head.
