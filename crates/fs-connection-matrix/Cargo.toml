@@ -11,9 +11,9 @@ rust-version.workspace = true
 
 [dependencies]
 # Core types of the message module, by git rev (dev pin until the next module tag).
-fs-message = { git = "https://github.com/FreeSynergy-Net/fs-module-message.git", version = "0.0.1", rev = "88b07fea1d29b116084835c894502c1baa35b91b" }
-fs-objects = { git = "https://github.com/FreeSynergy-Net/fs-kernel-objects.git", version = "0.0.6", tag = "v0.0.6" }
-fs-interfaces = { git = "https://github.com/FreeSynergy-Net/fs-kernel-interfaces.git", version = "0.0.27", tag = "v0.0.27" }
+fs-message = { version = "0.2", registry = "freesynergy" }
+fs-objects = { version = "0.5.1", registry = "freesynergy" }
+fs-kernel-interfaces = { version = "0.8.6", registry = "freesynergy" }
 
 # Pinned exactly: 0.x, and its store traits change with every release. No default features: those
 # bring SQLite (C) and aws-lc (C). TLS is rustls with ring, as in fs-connection-mail.
@@ -32,6 +32,7 @@ url = "2"
 zeroize = "1"
 
 [dev-dependencies]
+fs-kernel-types = { version = "0.2.5", registry = "freesynergy" }
 # The SDK's own conformance suites for store implementations.
 matrix-sdk-base = { version = "=0.19.1", features = ["testing"] }
 matrix-sdk-crypto = { version = "=0.19.1", features = ["testing"] }

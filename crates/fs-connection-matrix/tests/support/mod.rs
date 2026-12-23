@@ -12,15 +12,24 @@ use tempfile::TempDir;
 
 pub mod server;
 
+/// The owner of every test store: since fs-objects 0.5 a store with no owner accepts no write.
+fn owner() -> fs_objects::PersonRef {
+    use fs_kernel_types::BasicValue as _;
+    fs_objects::PersonRef {
+        id: fs_kernel_types::Reference::parse("https://local.invalid/users/owner")
+            .expect("a valid IRI"),
+        art: fs_kernel_types::PersonArt::Person,
+        abzug: None,
+    }
+}
+
 /// Open the encrypted store at `path`.
 pub async fn open_at(path: &Path) -> TursoStore {
-    let options = OpenOptions {
-        key_provider: Some(Arc::new(StaticKeyProvider(EncryptionKey {
-            cipher: Cipher::Aes256Gcm,
-            key: vec![7; 32],
-        }))),
-        ..OpenOptions::default()
-    };
+    let options = OpenOptions::default()
+        .with_owner(owner())
+        .with_key_provider(Arc::new(StaticKeyProvider::new(
+            EncryptionKey::new(Cipher::Aes256Gcm, vec![7; 32]).unwrap(),
+        )));
     TursoStore::open_with(path.to_str().unwrap(), options)
         .await
         .unwrap()

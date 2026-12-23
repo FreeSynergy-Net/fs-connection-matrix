@@ -7,7 +7,7 @@
 
 use std::future::IntoFuture;
 
-use fs_interfaces::provider::Unsupported;
+use fs_kernel_interfaces::provider::Unsupported;
 use fs_message::{
     Encryption, Error as CoreError, ExternalId, Outgoing, Result as CoreResult, SendReceipt,
 };

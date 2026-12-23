@@ -10,6 +10,17 @@ use tempfile::TempDir;
 
 use crate::http;
 
+/// The owner of every test store: since fs-objects 0.5 a store with no owner accepts no write.
+fn owner() -> fs_objects::PersonRef {
+    use fs_kernel_types::BasicValue as _;
+    fs_objects::PersonRef {
+        id: fs_kernel_types::Reference::parse("https://local.invalid/users/owner")
+            .expect("a valid IRI"),
+        art: fs_kernel_types::PersonArt::Person,
+        abzug: None,
+    }
+}
+
 fn key() -> Vec<u8> {
     vec![7; 32]
 }
@@ -17,26 +28,22 @@ fn key() -> Vec<u8> {
 /// The store the SDK's keys live in.
 pub async fn open_keys(path: &Path) -> fs_objects::TursoStore {
     use fs_objects::{Cipher, EncryptionKey, OpenOptions, StaticKeyProvider, TursoStore};
-    let options = OpenOptions {
-        key_provider: Some(Arc::new(StaticKeyProvider(EncryptionKey {
-            cipher: Cipher::Aes256Gcm,
-            key: key(),
-        }))),
-        ..OpenOptions::default()
-    };
+    let options = OpenOptions::default()
+        .with_owner(owner())
+        .with_key_provider(Arc::new(StaticKeyProvider::new(
+            EncryptionKey::new(Cipher::Aes256Gcm, key()).unwrap(),
+        )));
     TursoStore::open_with(path, options).await.unwrap()
 }
 
 /// The store of the core's messages.
 async fn open_messages(path: &Path) -> fs_objects::TursoStore {
     use fs_objects::{Cipher, EncryptionKey, OpenOptions, StaticKeyProvider, TursoStore};
-    let options = OpenOptions {
-        key_provider: Some(Arc::new(StaticKeyProvider(EncryptionKey {
-            cipher: Cipher::Aes256Gcm,
-            key: key(),
-        }))),
-        ..OpenOptions::default()
-    };
+    let options = OpenOptions::default()
+        .with_owner(owner())
+        .with_key_provider(Arc::new(StaticKeyProvider::new(
+            EncryptionKey::new(Cipher::Aes256Gcm, key()).unwrap(),
+        )));
     TursoStore::open_with(path, options).await.unwrap()
 }
 

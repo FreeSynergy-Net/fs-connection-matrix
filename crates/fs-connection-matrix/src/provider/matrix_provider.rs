@@ -6,7 +6,7 @@
 //! `rooms`, `plan`); each says `Adapter, part of MatrixProvider`.
 
 use async_trait::async_trait;
-use fs_interfaces::provider::Capabilities;
+use fs_kernel_interfaces::provider::Capabilities;
 use fs_message::{
     EncryptionPlan, FetchBatch, Outgoing, Provider, ProviderCursor, Result as CoreResult,
     SendReceipt,

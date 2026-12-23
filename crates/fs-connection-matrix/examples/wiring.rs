@@ -7,16 +7,25 @@ use std::sync::Arc;
 use fs_connection_matrix::{MatrixAccount, MatrixError, MatrixProvider};
 use fs_objects::{Cipher, EncryptionKey, OpenOptions, StaticKeyProvider, TursoStore};
 
+/// The owner of every test store: since fs-objects 0.5 a store with no owner accepts no write.
+fn owner() -> fs_objects::PersonRef {
+    use fs_kernel_types::BasicValue as _;
+    fs_objects::PersonRef {
+        id: fs_kernel_types::Reference::parse("https://local.invalid/users/owner")
+            .expect("a valid IRI"),
+        art: fs_kernel_types::PersonArt::Person,
+        abzug: None,
+    }
+}
+
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let dir = tempfile::tempdir()?;
-    let options = OpenOptions {
-        key_provider: Some(Arc::new(StaticKeyProvider(EncryptionKey {
-            cipher: Cipher::Aes256Gcm,
-            key: vec![7; 32], // A real program takes this from the key vault (ADR 0024).
-        }))),
-        ..OpenOptions::default()
-    };
+    let options = OpenOptions::default()
+        .with_owner(owner())
+        .with_key_provider(Arc::new(StaticKeyProvider::new(
+            EncryptionKey::new(Cipher::Aes256Gcm, vec![7; 32]).unwrap(),
+        )));
     let keys = Arc::new(TursoStore::open_with(dir.path().join("keys.db"), options).await?);
     let account = MatrixAccount::new("https://matrix.example.org", "@me:example.org");
 
