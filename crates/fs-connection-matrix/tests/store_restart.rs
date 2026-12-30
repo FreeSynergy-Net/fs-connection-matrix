@@ -13,6 +13,7 @@ use matrix_sdk_base::deserialized_responses::RawAnySyncOrStrippedState;
 use matrix_sdk_base::store::{RoomLoadSettings, StateStoreDataKey};
 use matrix_sdk_base::{RoomInfo, RoomState, StateChanges, StateStore};
 use matrix_sdk_crypto::store::CryptoStore;
+use matrix_sdk_crypto::store::types::Changes;
 use ruma::events::{GlobalAccountDataEventType, StateEventType};
 use ruma::serde::Raw;
 use ruma::{owned_event_id, room_id, user_id};
@@ -198,4 +199,32 @@ async fn crypto_records_come_back_and_stay_gone() {
         Some(vec![1, 2, 3])
     );
     assert_eq!(crypto.get_custom_value("b").await.unwrap(), None);
+}
+
+#[tokio::test]
+async fn a_deleted_next_batch_token_stays_gone_after_a_restart() {
+    let store = support::fresh_store().await;
+    let crypto = crypto_over(&store).await;
+    let changes = Changes {
+        next_batch_token: Some("s1".to_owned()),
+        ..Changes::default()
+    };
+    crypto.save_changes(changes).await.unwrap();
+    assert_eq!(
+        crypto.next_batch_token().await.unwrap(),
+        Some("s1".to_owned())
+    );
+    drop(crypto);
+
+    let crypto = crypto_over(&store).await;
+    assert_eq!(
+        crypto.next_batch_token().await.unwrap(),
+        Some("s1".to_owned())
+    );
+    crypto.delete_next_batch_token().await.unwrap();
+    assert_eq!(crypto.next_batch_token().await.unwrap(), None);
+    drop(crypto);
+
+    let crypto = crypto_over(&store).await;
+    assert_eq!(crypto.next_batch_token().await.unwrap(), None);
 }

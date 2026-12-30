@@ -107,6 +107,12 @@ decorate_memory! {
             Ok(self.memory.delete_dehydrated_device_pickle_key().await?)
         }
 
+        async fn delete_next_batch_token(&self) -> Result<(), StoreFail> {
+            let _saving = self.saving.lock().await;
+            self.journal.append(vec![Op::Remove(key(&[kind::NEXT_BATCH]))]).await?;
+            Ok(self.memory.delete_next_batch_token().await?)
+        }
+
         async fn save_tracked_users(&self, users: &[(&UserId, bool)]) -> Result<(), StoreFail> {
             let _saving = self.saving.lock().await;
             let mut ops = Vec::with_capacity(users.len());

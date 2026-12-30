@@ -7,6 +7,8 @@
 //! Pattern: none (this file only declares modules and re-exports the public API; no logic, section 3
 //! of the coding rules).
 
+// matrix-sdk 0.21: the deep `sync` future needs a higher limit to prove `Send`.
+#![recursion_limit = "256"]
 #![deny(missing_docs)]
 #![warn(clippy::pedantic)]
 // As in fs-message: every fallible fn returns the crate `Result`, documented once on the error.

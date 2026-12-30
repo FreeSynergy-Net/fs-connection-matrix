@@ -94,6 +94,13 @@ decorate_memory! {
             Ok(self.memory.get_global_profiles(user_ids).await?)
         }
 
+        async fn get_missing_global_profiles<'a>(
+            &self,
+            user_ids: &'a [OwnedUserId],
+        ) -> Result<Vec<&'a UserId>, StoreFail> {
+            Ok(self.memory.get_missing_global_profiles(user_ids).await?)
+        }
+
         async fn set_custom_value(
             &self,
             key: &[u8],
