@@ -11,11 +11,6 @@ use fs_message::{Error as CoreError, Result as CoreResult};
 use super::MatrixAccount;
 use crate::error::MatrixError;
 
-/// One call into the SDK may make several requests: sending shares keys first.
-const REQUESTS_PER_CALL: u32 = 8;
-/// A whole `send` or plan: several calls in turn (the room, its members' devices, the send itself).
-const REQUESTS_PER_OPERATION: u32 = 16;
-
 impl MatrixAccount {
     /// One call into the SDK, with a hard end. Dropping the call cancels it, so a message may have
     /// left all the same; it then counts as failed, like any lost answer.
@@ -23,7 +18,7 @@ impl MatrixAccount {
         &self,
         work: impl Future<Output = Result<T, E>>,
     ) -> Result<T, MatrixError> {
-        let limit = self.request_timeout * REQUESTS_PER_CALL;
+        let limit = self.request_timeout * self.limits.requests_per_call;
         match tokio::time::timeout(limit, work).await {
             Ok(answer) => answer.map_err(Into::into),
             Err(_) => Err(MatrixError::Sdk(format!("no answer within {limit:?}"))),
@@ -37,7 +32,7 @@ impl MatrixAccount {
         &self,
         work: impl Future<Output = CoreResult<T>>,
     ) -> CoreResult<T> {
-        let limit = self.request_timeout * REQUESTS_PER_OPERATION;
+        let limit = self.request_timeout * self.limits.requests_per_operation;
         match tokio::time::timeout(limit, work).await {
             Ok(answer) => answer,
             Err(_) => Err(CoreError::Provider(format!(

@@ -39,12 +39,9 @@ fn install_tls() {
     let _ = rustls::crypto::ring::default_provider().install_default();
 }
 
-/// How many times a failed request is tried again, and how long that may go on in all.
-const RETRIES: usize = 3;
-
-fn http_client(timeout: Duration) -> Result<reqwest::Client> {
+fn http_client(user_agent: &str, timeout: Duration) -> Result<reqwest::Client> {
     let client = reqwest::Client::builder()
-        .user_agent("FreeSynergy.Messenger")
+        .user_agent(user_agent)
         .redirect(reqwest::redirect::Policy::none())
         .min_tls_version(reqwest::tls::Version::TLS_1_2)
         .connect_timeout(timeout)
@@ -66,11 +63,19 @@ struct Opened {
 
 async fn open(account: &MatrixAccount, store: Arc<TursoStore>) -> Result<Opened> {
     account.check_homeserver()?;
+    account.limits.validate()?;
+    account.names.validate()?;
     install_tls();
     let name = |kind: &str| format!("matrix-{kind}:{}", account.user_id);
+    let fold = account.limits.journal_fold;
     let crypto = FsJournal::open(store.clone(), name("crypto")).await?;
     let state = FsJournal::open(store.clone(), name("state")).await?;
     let sessions = FsJournal::open(store, name("session")).await?;
+    let (crypto, state, sessions) = (
+        crypto.fold_after(fold),
+        state.fold_after(fold),
+        sessions.fold_after(fold),
+    );
     let stored = sessions.load().await?;
     let saved = match stored.get(SESSION_KEY) {
         Some(text) => {
@@ -90,11 +95,11 @@ async fn open(account: &MatrixAccount, store: Arc<TursoStore>) -> Result<Opened>
     let timeout = account.request_timeout;
     let requests = RequestConfig::new()
         .timeout(timeout)
-        .retry_limit(RETRIES)
-        .max_retry_time(timeout * 4);
+        .retry_limit(account.limits.retries)
+        .max_retry_time(timeout * account.limits.retry_time_factor);
     let client = Client::builder()
         .homeserver_url(&account.homeserver)
-        .http_client(http_client(timeout)?)
+        .http_client(http_client(&account.names.user_agent, timeout)?)
         .request_config(requests)
         .respect_login_well_known(false)
         .store_config(config)
@@ -136,7 +141,7 @@ impl MatrixProvider {
         let auth = client.matrix_auth();
         let login = auth
             .login_username(&account.user_id, password.expose())
-            .initial_device_display_name(&account.device_name)
+            .initial_device_display_name(&account.names.device_name)
             .send();
         account.bounded(login).await?;
         let session = client

@@ -13,10 +13,8 @@ use std::time::Duration;
 use url::{Host, Url};
 
 use crate::error::MatrixError;
-
-/// Timeline events per room in one `/sync`. More are fetched separately if a room has more.
-const DEFAULT_TIMELINE_LIMIT: u32 = 100;
-const DEFAULT_REQUEST_TIMEOUT: Duration = Duration::from_secs(30);
+use crate::limits::Limits;
+use crate::names::Names;
 
 /// Who logs in, and where.
 #[derive(Clone, PartialEq, Eq)]
@@ -25,9 +23,11 @@ pub struct MatrixAccount {
     pub homeserver: String,
     /// The Matrix id, `@name:server`. Used as the account's address in the core.
     pub user_id: String,
-    /// What other clients see as the device's name.
-    pub device_name: String,
-    /// Timeline events per room in one `/sync`.
+    /// The texts the provider announces (user agent, device name, capability name).
+    pub names: Names,
+    /// Every fixed number of the provider, read once when the provider is built.
+    pub limits: Limits,
+    /// Timeline events per room in one `/sync`. More are fetched separately if a room has more.
     pub timeline_limit: u32,
     /// How long one request may take, and one read of its answer may stall.
     pub request_timeout: Duration,
@@ -41,7 +41,7 @@ impl fmt::Debug for MatrixAccount {
         f.debug_struct("MatrixAccount")
             .field("homeserver", &origin.as_deref().unwrap_or("<not a URL>"))
             .field("user_id", &self.user_id)
-            .field("device_name", &self.device_name)
+            .field("names", &self.names)
             .field("timeline_limit", &self.timeline_limit)
             .field("request_timeout", &self.request_timeout)
             .finish()
@@ -49,15 +49,35 @@ impl fmt::Debug for MatrixAccount {
 }
 
 impl MatrixAccount {
-    /// An account with the default limits.
+    /// An account with the default limits and names.
     pub fn new(homeserver: impl Into<String>, user_id: impl Into<String>) -> Self {
+        let limits = Limits::default();
         Self {
             homeserver: homeserver.into(),
             user_id: user_id.into(),
-            device_name: "FreeSynergy.Messenger".to_owned(),
-            timeline_limit: DEFAULT_TIMELINE_LIMIT,
-            request_timeout: DEFAULT_REQUEST_TIMEOUT,
+            names: Names::default(),
+            timeline_limit: limits.default_timeline_limit,
+            request_timeout: limits.default_request_timeout(),
+            limits,
         }
+    }
+
+    /// This account under another limits profile, which the host read from its settings. Refused if
+    /// it loosens a security floor or holds a zero. The default timeline limit and request timeout
+    /// are taken from the profile.
+    pub fn with_limits(mut self, limits: Limits) -> Result<Self, MatrixError> {
+        limits.validate()?;
+        self.timeline_limit = limits.default_timeline_limit;
+        self.request_timeout = limits.default_request_timeout();
+        self.limits = limits;
+        Ok(self)
+    }
+
+    /// This account under other names.
+    pub fn with_names(mut self, names: Names) -> Result<Self, MatrixError> {
+        names.validate()?;
+        self.names = names;
+        Ok(self)
     }
 
     /// The homeserver's origin (scheme, host, port) in one spelling, as a token is bound to it.

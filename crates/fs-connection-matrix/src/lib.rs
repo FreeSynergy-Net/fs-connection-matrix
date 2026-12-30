@@ -19,12 +19,21 @@
 )]
 
 mod error;
+mod limiter;
+mod limits;
+mod limits_check;
+#[cfg(test)]
+mod limits_tests;
+mod names;
 mod provider;
 mod receive;
 mod secret;
 pub mod store;
 
 pub use error::{MatrixError, StoreFail};
+pub use limiter::{Limiter, RequestKind, WithinProfile};
+pub use limits::Limits;
+pub use names::Names;
 pub use provider::{Invite, MatrixAccount, MatrixProvider};
 pub use receive::{EventAlias, SCHEME_EVENT, SCHEME_ROOM, UNDECRYPTED_MARK};
 pub use secret::{Password, SecretText};

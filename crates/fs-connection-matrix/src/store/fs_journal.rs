@@ -16,6 +16,7 @@ use tokio::sync::Mutex;
 
 use super::journal::{Journal, Op, apply};
 use crate::error::StoreFail;
+use crate::limits::Limits;
 use crate::secret::SecretText;
 
 const SEGMENT: &str = "freesynergy.net:MatrixStoreSegment";
@@ -23,8 +24,6 @@ const SENSITIVE: &str = "pd:Communication";
 const CONTENT_TYPE: &str = "application/json";
 const IDX_JOURNAL: &str = "journal";
 const IDX_SEQ: &str = "seq";
-/// Segments written before they are folded. Folding reads everything, so not too often.
-const FOLD_AFTER: u64 = 512;
 
 #[derive(Serialize, Deserialize)]
 struct Segment {
@@ -44,6 +43,8 @@ pub struct FsJournal {
     store: Arc<TursoStore>,
     name: String,
     position: Mutex<Position>,
+    /// Segments written before they are folded (`Limits::journal_fold`).
+    fold_after: u64,
 }
 
 impl std::fmt::Debug for FsJournal {
@@ -65,6 +66,7 @@ impl FsJournal {
             store,
             name: name.into(),
             position: Mutex::new(Position::default()),
+            fold_after: Limits::default().journal_fold,
         };
         let found = journal.segments().await?;
         let next = found.last().map_or(Ok(0), |o| seq_of(o).map(|s| s + 1))?;
@@ -73,6 +75,14 @@ impl FsJournal {
             since_fold: found.len() as u64,
         };
         Ok(journal)
+    }
+
+    /// Fold after this many segments instead of the default: folding reads everything, so not too
+    /// often. Zero counts as one.
+    #[must_use]
+    pub fn fold_after(mut self, segments: u64) -> Self {
+        self.fold_after = segments.max(1);
+        self
     }
 
     async fn segments(&self) -> Result<Vec<StoredObject>, StoreFail> {
@@ -140,7 +150,7 @@ impl Journal for FsJournal {
             .await?;
         position.next += 1;
         position.since_fold += 1;
-        if position.since_fold >= FOLD_AFTER {
+        if position.since_fold >= self.fold_after {
             self.fold(&mut position).await?;
         }
         Ok(())

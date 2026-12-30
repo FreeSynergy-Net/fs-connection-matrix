@@ -9,6 +9,7 @@ use matrix_sdk::ruma::OwnedRoomId;
 
 use super::cursor::MatrixCursor;
 use super::membership::{Known, Seen, step};
+use crate::limits::Limits;
 use crate::provider::Answer;
 
 impl MatrixCursor {
@@ -18,6 +19,7 @@ impl MatrixCursor {
         &mut self,
         answer: &mut Answer,
         since: Option<&str>,
+        limits: &Limits,
     ) -> Vec<(OwnedRoomId, Vec<TimelineEvent>)> {
         let next = answer.next_batch.clone();
         let mut delivered = Vec::new();
@@ -32,15 +34,15 @@ impl MatrixCursor {
                 prev_batch: room.prev_batch.as_deref(),
             };
             let moved = step(&known, &seen, &id, since, &next);
-            self.plan_gap_if(moved.read);
-            self.plan_gap_if(moved.check);
+            self.plan_gap_if(moved.read, limits);
+            self.plan_gap_if(moved.check, limits);
             // What is read from the start, or down to the point of the leave, covers any open check.
             let accepted = known == Known::Unknown && moved.becomes != Known::Unknown;
             if accepted || moved.becomes == Known::Member {
                 self.gaps.retain(|g| !(g.room == id && g.check.is_some()));
             }
             if moved.becomes != known {
-                self.become_(&id, moved.becomes);
+                self.become_(&id, moved.becomes, limits);
             }
             if moved.deliver {
                 delivered.push((room.id.clone(), std::mem::take(&mut room.events)));

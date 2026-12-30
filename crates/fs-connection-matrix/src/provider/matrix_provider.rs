@@ -5,6 +5,8 @@
 //! type is spread over the files of this folder (`fetch`, `send`, `convert`, `history`, `connect`,
 //! `rooms`, `plan`); each says `Adapter, part of MatrixProvider`.
 
+use std::sync::Arc;
+
 use async_trait::async_trait;
 use fs_kernel_interfaces::provider::Capabilities;
 use fs_message::{
@@ -17,6 +19,7 @@ use tokio::sync::Mutex;
 use super::MatrixAccount;
 use super::echo::SentEvents;
 use crate::error::{MatrixError, Result};
+use crate::limiter::{Limiter, RequestKind, WithinProfile, permit};
 
 /// The provider of one account. Keep one per store: the stores are not shared between processes.
 pub struct MatrixProvider {
@@ -24,6 +27,8 @@ pub struct MatrixProvider {
     pub(super) client: Client,
     /// Sending and syncing exclude each other; see `echo.rs`.
     pub(super) sent: Mutex<SentEvents>,
+    /// Asked before each kind of request; by default it allows all (`WithinProfile`).
+    limiter: Arc<dyn Limiter>,
 }
 
 impl std::fmt::Debug for MatrixProvider {
@@ -47,10 +52,23 @@ impl MatrixProvider {
         };
         account.bounded(ready).await?;
         Ok(Self {
-            account,
             client,
-            sent: Mutex::new(SentEvents::default()),
+            sent: Mutex::new(SentEvents::new(account.limits.echo_memory)),
+            limiter: Arc::new(WithinProfile),
+            account,
         })
+    }
+
+    /// Plug in a limiter that is asked before each kind of request (`RequestKind`); a no fails the
+    /// request with `MatrixError::Limited`, and nothing is sent.
+    #[must_use]
+    pub fn with_limiter(mut self, limiter: Arc<dyn Limiter>) -> Self {
+        self.limiter = limiter;
+        self
+    }
+
+    pub(super) fn permit(&self, request: RequestKind) -> Result<()> {
+        permit(self.limiter.as_ref(), request)
     }
 
     /// The Matrix id, which is the account's address in the core.
@@ -78,7 +96,7 @@ impl Provider for MatrixProvider {
     }
 
     fn capabilities(&self) -> Capabilities {
-        let mut caps = Capabilities::new("fs-connection-matrix");
+        let mut caps = Capabilities::new(&self.account.names.capability_name);
         for id in [
             "provider.kind",
             "message.fetch",
@@ -105,16 +123,19 @@ impl Provider for MatrixProvider {
     }
 
     async fn fetch(&self, since: Option<&ProviderCursor>) -> CoreResult<FetchBatch> {
+        self.permit(RequestKind::Fetch)?;
         Ok(self.fetch_batch(since).await?)
     }
 
     async fn send(&self, message: &Outgoing) -> CoreResult<SendReceipt> {
+        self.permit(RequestKind::Send)?;
         self.account
             .whole(Box::pin(self.send_message(message)))
             .await
     }
 
     async fn encryption_plan(&self, recipients: &[String]) -> CoreResult<EncryptionPlan> {
+        self.permit(RequestKind::EncryptionPlan)?;
         let plan = async { Ok(self.plan_for(recipients).await?) };
         self.account.whole(Box::pin(plan)).await
     }

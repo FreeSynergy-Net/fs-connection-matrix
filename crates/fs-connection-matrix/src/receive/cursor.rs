@@ -108,11 +108,12 @@ mod tests {
         c.gaps
             .push(Gap::new("!r:x".into(), "t2".into(), Some("t1".into())));
         c.gaps[0].skip = 7;
-        c.wait_for(Pending {
+        let pending = Pending {
             room: "!r:x".into(),
             event: "$a".into(),
             raw: "{}".into(),
-        });
+        };
+        c.wait_for(pending, &crate::limits::Limits::default());
         let written = c.write().unwrap();
         assert_eq!(MatrixCursor::read(Some(&written)).unwrap(), c);
         assert_eq!(MatrixCursor::read(None).unwrap(), MatrixCursor::default());

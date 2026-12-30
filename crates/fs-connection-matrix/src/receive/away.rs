@@ -8,11 +8,7 @@ use serde::{Deserialize, Serialize};
 
 use super::cursor::MatrixCursor;
 use super::membership::Known;
-
-/// Rooms we were in once and are not now, at most; the oldest go first and become unknown again.
-/// That is not free: an unknown room is only checked, not read, when it is invited again, so a message
-/// said between a return and a kick in such a room can be lost (`DESIGN.md`, open point 15).
-pub(crate) const MAX_AWAY: usize = 256;
+use crate::limits::Limits;
 
 /// A room we have been in, and are not now.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -42,8 +38,10 @@ impl MatrixCursor {
     }
 
     /// Set what this room is. A room is in one list only. The away list is bounded: the oldest go
-    /// first and are unknown again (see `MAX_AWAY` for what that costs).
-    pub(crate) fn become_(&mut self, room: &str, known: Known) {
+    /// first and are unknown again, at most `Limits::away_rooms` stay. That is not free: an unknown room
+    /// is only checked, not read, when it is invited again, so a message said between a return and a
+    /// kick in such a room can be lost (`DESIGN.md`, open point 15).
+    pub(crate) fn become_(&mut self, room: &str, known: Known, limits: &Limits) {
         self.rooms.retain(|r| r != room);
         self.away.retain(|a| a.room != room);
         match known {
@@ -54,7 +52,7 @@ impl MatrixCursor {
                     room: room.to_owned(),
                     at,
                 });
-                let over = self.away.len().saturating_sub(MAX_AWAY);
+                let over = self.away.len().saturating_sub(limits.away_rooms);
                 self.away.drain(..over);
             }
         }
@@ -69,13 +67,14 @@ mod tests {
     fn a_room_is_member_away_or_unknown_and_the_away_list_is_bounded() {
         let mut c = MatrixCursor::default();
         assert_eq!(c.known("!r:x"), Known::Unknown);
-        c.become_("!r:x", Known::Member);
+        c.become_("!r:x", Known::Member, &Limits::default());
         assert_eq!(c.known("!r:x"), Known::Member);
         c.become_(
             "!r:x",
             Known::Away {
                 at: Some("p".into()),
             },
+            &Limits::default(),
         );
         assert_eq!(
             c.known("!r:x"),
@@ -84,16 +83,20 @@ mod tests {
             }
         );
         assert!(c.rooms.is_empty(), "a room is in one list only");
-        for i in 0..2 * MAX_AWAY {
-            c.become_(&format!("!a{i}:x"), Known::Away { at: None });
+        for i in 0..2 * Limits::default().away_rooms {
+            c.become_(
+                &format!("!a{i}:x"),
+                Known::Away { at: None },
+                &Limits::default(),
+            );
         }
-        assert_eq!(c.away.len(), MAX_AWAY);
+        assert_eq!(c.away.len(), Limits::default().away_rooms);
         assert_eq!(c.known("!r:x"), Known::Unknown, "the oldest went first");
         assert_eq!(
-            c.known(&format!("!a{}:x", 2 * MAX_AWAY - 1)),
+            c.known(&format!("!a{}:x", 2 * Limits::default().away_rooms - 1)),
             Known::Away { at: None }
         );
-        c.become_("!a499:x", Known::Unknown);
+        c.become_("!a499:x", Known::Unknown, &Limits::default());
         assert_eq!(c.known("!a499:x"), Known::Unknown);
     }
 }

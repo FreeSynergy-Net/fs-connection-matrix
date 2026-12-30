@@ -15,6 +15,7 @@ use matrix_sdk::ruma::{OwnedEventId, RoomId};
 
 use super::MatrixProvider;
 use crate::error::{MatrixError, Result};
+use crate::limits::Limits;
 use crate::receive::{EventAlias, MatrixCursor, Pending, RoomContext, message, parse, placeholder};
 
 const ROOM_MESSAGE: &str = "m.room.message";
@@ -28,13 +29,21 @@ fn megolm_if_decrypted(event: &TimelineEvent) -> Encryption {
     }
 }
 
-fn wait_for_key(context: &RoomContext, json: &str, cursor: &mut MatrixCursor) -> RawMessage {
+fn wait_for_key(
+    context: &RoomContext,
+    json: &str,
+    cursor: &mut MatrixCursor,
+    limits: &Limits,
+) -> RawMessage {
     let parsed = parse(json).unwrap_or_default();
-    cursor.wait_for(Pending {
-        room: context.room_id.clone(),
-        event: parsed.event_id.clone(),
-        raw: json.to_owned(),
-    });
+    cursor.wait_for(
+        Pending {
+            room: context.room_id.clone(),
+            event: parsed.event_id.clone(),
+            raw: json.to_owned(),
+        },
+        limits,
+    );
     placeholder(context, &parsed, json)
 }
 
@@ -74,13 +83,18 @@ impl MatrixProvider {
                         Ok(message(context, &parsed, Encryption::None, Some(json)))
                     }
                     // Encrypted, and the SDK did not even try: treated like one it could not open.
-                    ROOM_ENCRYPTED => Ok(Some(wait_for_key(context, json, cursor))),
+                    ROOM_ENCRYPTED => Ok(Some(wait_for_key(
+                        context,
+                        json,
+                        cursor,
+                        &self.account.limits,
+                    ))),
                     _ => Ok(None),
                 }
             }
             TimelineEventKind::UnableToDecrypt { event: raw, .. } => {
                 let json = raw.json().get();
-                Ok(parse(json).map(|_| wait_for_key(context, json, cursor)))
+                Ok(parse(json).map(|_| wait_for_key(context, json, cursor, &self.account.limits)))
             }
         }
     }

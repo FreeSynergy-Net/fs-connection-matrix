@@ -10,6 +10,7 @@ use matrix_sdk::ruma::{OwnedUserId, UInt};
 
 use super::MatrixProvider;
 use crate::error::{MatrixError, Result};
+use crate::limiter::RequestKind;
 use crate::receive::{Gap, MatrixCursor, Why, after_check, any_own_join};
 
 /// What one page of a check said.
@@ -23,9 +24,6 @@ pub(crate) enum Checked {
     Done,
 }
 
-/// Events asked for per page of a check.
-const PAGE: u32 = 100;
-
 impl MatrixProvider {
     /// One page of this check, filtered to `m.room.member` of the account: the server keeps the
     /// content of others out, and nothing of this page is kept.
@@ -34,9 +32,10 @@ impl MatrixProvider {
             .map_err(|e| MatrixError::Config(e.to_string()))?;
         let mut options = MessagesOptions::backward().from(gap.from.as_str());
         options.to.clone_from(&gap.to);
-        options.limit = UInt::from(PAGE);
+        options.limit = UInt::from(self.account.limits.check_page_size);
         options.filter.types = Some(vec!["m.room.member".to_owned()]);
         options.filter.senders = Some(vec![own]);
+        self.permit(RequestKind::CheckPage)?;
         let page = self.account.bounded(room.messages(options)).await?;
         let jsons = page.chunk.iter().map(|e| e.raw().json().get());
         if any_own_join(&self.account.user_id, room.room_id().as_str(), jsons) {
@@ -59,12 +58,13 @@ impl MatrixProvider {
         room: &Room,
         check: Gap,
     ) -> Result<bool> {
+        let limits = &self.account.limits;
         match self.ask_check(room, &check).await {
             Ok(Checked::Found) => {
                 cursor.gaps.pop();
                 let (read, becomes) = after_check(&check);
-                cursor.plan_gap(read);
-                cursor.become_(&check.room, becomes);
+                cursor.plan_gap(read, limits);
+                cursor.become_(&check.room, becomes, limits);
                 Ok(false)
             }
             Ok(Checked::Further { end, empty }) => {
@@ -80,7 +80,7 @@ impl MatrixProvider {
             }
             Err(MatrixError::Forbidden(_)) => {
                 if let Some(gap) = cursor.gaps.pop() {
-                    cursor.give_up(gap, Why::CheckRefused);
+                    cursor.give_up(gap, Why::CheckRefused, limits);
                 }
                 Ok(false)
             }

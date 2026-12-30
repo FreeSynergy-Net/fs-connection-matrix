@@ -110,7 +110,7 @@ impl MatrixProvider {
         }
         let next_batch = answer.next_batch.clone();
         let (had_gaps, cut) = (!cursor.gaps.is_empty(), answer.cut());
-        let mut events = cursor.apply(&mut answer, asked.as_deref());
+        let mut events = cursor.apply(&mut answer, asked.as_deref(), &self.account.limits);
         self.forget_unheld(&mut cursor);
         // A cut with nothing open before says `more` once and reads the gap next time, so that one
         // fetch stays small. A cut with gaps open already does not: those carry the work, and a

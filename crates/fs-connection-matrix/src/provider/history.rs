@@ -10,19 +10,16 @@ use matrix_sdk::ruma::{OwnedRoomId, RoomId, UInt};
 
 use super::MatrixProvider;
 use crate::error::{MatrixError, Result};
+use crate::limiter::RequestKind;
 use crate::receive::{MatrixCursor, Why};
 
-/// Events read through `/messages` in one fetch, and pages. Reaching the events limit means real
-/// progress and says `more`; reaching the pages limit first means the pages were small, which is what
-/// a server that never ends looks like: the fetch ends with the gap still in the cursor, and the next
-/// call goes on. `PAGE` is also what is asked for per page, as `limit` is only a request.
-const EVENTS_PER_FETCH: usize = 500;
-const PAGES_PER_FETCH: usize = 20;
-const PAGE: u32 = 100;
-/// Empty pages that carry an `end`, per fetch. The specification says an empty chunk does not end
-/// the room (only a missing `end` does), so they are followed; a server that sends them for ever is
-/// stopped here, and the gap stays in the cursor for the next fetch.
-const EMPTY_PAGES_PER_FETCH: usize = 8;
+// The limits are `Limits::events_per_fetch`, `pages_per_fetch`, `page_size` and
+// `empty_pages_per_fetch`. Reaching the events limit means real progress and says `more`; reaching
+// the pages limit first means the pages were small, which is what a server that never ends looks
+// like: the fetch ends with the gap still in the cursor, and the next call goes on. The page size
+// is also what is asked for per page, as `limit` is only a request. The specification says an empty
+// chunk does not end the room (only a missing `end` does), so empty pages are followed; a server
+// that sends them for ever is stopped at the empty-pages limit, and the gap stays in the cursor.
 
 type Read = Vec<(OwnedRoomId, Vec<TimelineEvent>)>;
 
@@ -31,13 +28,14 @@ impl MatrixProvider {
     /// should follow right away. A page with more events than asked for is cut, and the rest of it is
     /// read from the same token next time (`Gap::skip`).
     pub(super) async fn read_gaps(&self, cursor: &mut MatrixCursor) -> Result<(Read, bool)> {
+        let limits = &self.account.limits;
         let mut events = Vec::new();
-        let (mut budget, mut pages, mut empty) = (EVENTS_PER_FETCH, 0, 0);
+        let (mut budget, mut pages, mut empty) = (limits.events_per_fetch, 0, 0);
         while let Some(gap) = cursor.gaps.last().cloned() {
             if budget == 0 {
                 return Ok((events, true));
             }
-            if pages == PAGES_PER_FETCH || empty == EMPTY_PAGES_PER_FETCH {
+            if pages == limits.pages_per_fetch || empty == limits.empty_pages_per_fetch {
                 break;
             }
             let room_id = <&RoomId>::try_from(gap.room.as_str())
@@ -46,7 +44,7 @@ impl MatrixProvider {
                 // Nothing can read it: the SDK does not know the room (left and forgotten, or its
                 // store was lost). Not removed in silence.
                 if let Some(gap) = cursor.gaps.pop() {
-                    cursor.give_up(gap, Why::UnknownRoom);
+                    cursor.give_up(gap, Why::UnknownRoom, limits);
                 }
                 continue;
             };
@@ -58,7 +56,8 @@ impl MatrixProvider {
             }
             let mut options = MessagesOptions::backward().from(gap.from.as_str());
             options.to = gap.to;
-            options.limit = UInt::from(PAGE);
+            options.limit = UInt::from(limits.page_size);
+            self.permit(RequestKind::HistoryPage)?;
             let page = match self.account.bounded(room.messages(options)).await {
                 Ok(page) => page,
                 // The server will not show this room to this account, now or later (banned,
@@ -66,7 +65,7 @@ impl MatrixProvider {
                 // error may pass and fails the fetch, with the gap kept.
                 Err(MatrixError::Forbidden(_)) => {
                     if let Some(gap) = cursor.gaps.pop() {
-                        cursor.give_up(gap, Why::Forbidden);
+                        cursor.give_up(gap, Why::Forbidden, limits);
                     }
                     continue;
                 }

@@ -8,13 +8,7 @@ use serde::{Deserialize, Serialize};
 
 use super::alias::EventAlias;
 use super::cursor::MatrixCursor;
-
-/// Events waiting for a key, at most, and their bytes together: the cursor is stored with every batch.
-/// An older one stays a placeholder for good; `DESIGN.md`.
-const MAX_PENDING: usize = 256;
-const MAX_PENDING_BYTES: usize = 1024 * 1024;
-/// What the Matrix specification allows for one event. Anything larger does not wait.
-const MAX_EVENT_BYTES: usize = 65_536;
+use crate::limits::Limits;
 
 /// An event that could not be decrypted, as it arrived.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -41,13 +35,18 @@ impl MatrixCursor {
         self.pending.iter().any(|p| p.alias() == *alias)
     }
 
-    /// Wait for this event's key too. A replay does not add it twice.
-    pub(crate) fn wait_for(&mut self, pending: Pending) {
-        if pending.raw.len() > MAX_EVENT_BYTES || self.is_waiting(&pending.alias()) {
+    /// Wait for this event's key too. A replay does not add it twice. Events waiting, and their bytes
+    /// together, are bounded by the limits (the cursor is stored with every batch); an older one
+    /// stays a placeholder for good (`DESIGN.md`), and one larger than `pending_event_bytes` does
+    /// not wait.
+    pub(crate) fn wait_for(&mut self, pending: Pending, limits: &Limits) {
+        if pending.raw.len() > limits.pending_event_bytes || self.is_waiting(&pending.alias()) {
             return;
         }
         self.pending.push(pending);
-        while self.pending.len() > MAX_PENDING || self.pending_bytes() > MAX_PENDING_BYTES {
+        while self.pending.len() > limits.pending_events
+            || self.pending_bytes() > limits.pending_bytes
+        {
             self.pending.remove(0);
         }
     }
@@ -73,12 +72,18 @@ mod tests {
             event: e.into(),
             raw: "x".repeat(n),
         };
-        c.wait_for(big("$huge", MAX_EVENT_BYTES + 1));
+        c.wait_for(
+            big("$huge", Limits::default().pending_event_bytes + 1),
+            &Limits::default(),
+        );
         assert_eq!(c.pending, []);
         for i in 0..40 {
-            c.wait_for(big(&format!("$e{i}"), MAX_EVENT_BYTES));
+            c.wait_for(
+                big(&format!("$e{i}"), Limits::default().pending_event_bytes),
+                &Limits::default(),
+            );
         }
-        assert!(c.pending_bytes() <= MAX_PENDING_BYTES);
+        assert!(c.pending_bytes() <= Limits::default().pending_bytes);
         assert_eq!(c.pending.last().unwrap().event, "$e39", "the newest stays");
     }
 
@@ -87,20 +92,20 @@ mod tests {
         let mut c = MatrixCursor::default();
         let mut other = pending("$a");
         other.room = "!other:x".into();
-        c.wait_for(pending("$a"));
-        c.wait_for(other);
+        c.wait_for(pending("$a"), &Limits::default());
+        c.wait_for(other, &Limits::default());
         assert_eq!(c.pending.len(), 2, "room and event id make the alias");
     }
 
     #[test]
     fn the_list_is_bounded_and_has_no_doubles() {
         let mut c = MatrixCursor::default();
-        c.wait_for(pending("$a"));
-        c.wait_for(pending("$a"));
+        c.wait_for(pending("$a"), &Limits::default());
+        c.wait_for(pending("$a"), &Limits::default());
         assert_eq!(c.pending.len(), 1);
-        for i in 0..2 * MAX_PENDING {
-            c.wait_for(pending(&format!("$e{i}")));
+        for i in 0..2 * Limits::default().pending_events {
+            c.wait_for(pending(&format!("$e{i}")), &Limits::default());
         }
-        assert_eq!(c.pending.len(), MAX_PENDING);
+        assert_eq!(c.pending.len(), Limits::default().pending_events);
     }
 }

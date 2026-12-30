@@ -11,21 +11,28 @@ use std::collections::{HashSet, VecDeque};
 
 use crate::receive::EventAlias;
 
-const REMEMBERED: usize = 4096;
-
-/// The events sent by this process, newest last.
-#[derive(Debug, Default)]
+/// The events sent by this process, newest last. At most `Limits::echo_memory` of them.
+#[derive(Debug)]
 pub(super) struct SentEvents {
     order: VecDeque<EventAlias>,
     known: HashSet<EventAlias>,
+    remembered: usize,
 }
 
 impl SentEvents {
+    pub(super) fn new(remembered: usize) -> Self {
+        Self {
+            order: VecDeque::new(),
+            known: HashSet::new(),
+            remembered,
+        }
+    }
+
     pub(super) fn remember(&mut self, alias: EventAlias) {
         if self.known.insert(alias.clone()) {
             self.order.push_back(alias);
         }
-        if self.order.len() > REMEMBERED
+        if self.order.len() > self.remembered
             && let Some(old) = self.order.pop_front()
         {
             self.known.remove(&old);
@@ -44,19 +51,20 @@ mod tests {
     #[test]
     fn it_remembers_and_stays_bounded() {
         let first = EventAlias::new("!r:x", "$first");
-        let mut sent = SentEvents::default();
+        let remembered = crate::Limits::default().echo_memory;
+        let mut sent = SentEvents::new(remembered);
         sent.remember(first.clone());
         assert!(sent.contains(&first));
-        for i in 0..REMEMBERED {
+        for i in 0..remembered {
             sent.remember(EventAlias::new("!r:x", format!("$e{i}")));
         }
         assert!(!sent.contains(&first));
-        assert_eq!(sent.order.len(), REMEMBERED);
+        assert_eq!(sent.order.len(), remembered);
     }
 
     #[test]
     fn the_same_event_id_in_another_room_is_not_our_echo() {
-        let mut sent = SentEvents::default();
+        let mut sent = SentEvents::new(8);
         sent.remember(EventAlias::new("!ours:x", "$e"));
         assert!(!sent.contains(&EventAlias::new("!theirs:x", "$e")));
     }

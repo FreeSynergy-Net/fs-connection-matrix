@@ -15,13 +15,11 @@ use matrix_sdk::{Room, RoomMemberships, RoomState};
 use super::MatrixProvider;
 use crate::error::{MatrixError, Result};
 
-/// Members whose devices one check looks at: each may cost a request. Provisional.
-const MAX_MEMBERS_CHECKED: usize = 500;
-
-/// Fail closed: a room too big to check person by person is not sent into.
-fn within_member_limit(count: usize) -> Result<()> {
-    if count > MAX_MEMBERS_CHECKED {
-        let why = format!("room has {count} members, more than the {MAX_MEMBERS_CHECKED} checked");
+/// Fail closed: a room too big to check person by person is not sent into. The limit is
+/// `Limits::members_checked`: each member may cost a request.
+fn within_member_limit(count: usize, checked: usize) -> Result<()> {
+    if count > checked {
+        let why = format!("room has {count} members, more than the {checked} checked");
         return Err(MatrixError::Sdk(why));
     }
     Ok(())
@@ -122,7 +120,7 @@ impl MatrixProvider {
             .account
             .bounded(room.members(RoomMemberships::ACTIVE))
             .await?;
-        within_member_limit(members.len())?;
+        within_member_limit(members.len(), self.account.limits.members_checked)?;
         for member in members {
             let user = member.user_id();
             if user.as_str() != self.account.user_id && !self.has_usable_device(user).await? {
@@ -201,7 +199,8 @@ mod tests {
 
     #[test]
     fn a_room_with_too_many_members_is_not_checked_member_by_member() {
-        assert!(within_member_limit(MAX_MEMBERS_CHECKED).is_ok());
-        assert!(within_member_limit(MAX_MEMBERS_CHECKED + 1).is_err());
+        let checked = crate::Limits::default().members_checked;
+        assert!(within_member_limit(checked, checked).is_ok());
+        assert!(within_member_limit(checked + 1, checked).is_err());
     }
 }
