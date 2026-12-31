@@ -10,4 +10,6 @@
 - [ ] Files over 200 lines (check_rust_rules warnings, 4): split when touched.
 - [ ] Move the first-slice branch to `main` after review.
 - [ ] 21.12. Matrix connection move from legacy messages · Move fs-messages-matrix (10,517 lines, matrix-sdk pinned to 0.19.1) after reading the cooperation plan and the connection contract; limits profile and limiter hook, no bridge assumptions
-- [x] 23.12. Move 6 catch-up done as a port (registry deps fs-message 0.2, fs-objects 0.5.1, fs-kernel-interfaces 0.8.6; owned stores in the tests); the owner of the frozen list (C16) was told.
+- [x] 23.12. Move 6 catch-up done as a port (registry deps fs-message 0.2, fs-objects 0.5.1, fs-kernel-interfaces 0.8.6; owned stores in the tests); the owner of the frozen-repos list was told.
+- [ ] The dehydrated-device delete in `src/store/crypto/decorate.rs` (`delete_dehydrated_device_pickle_key`) forwards to the memory store without taking `self.saving` and without journaling, unlike `delete_next_batch_token`: make it journal the same way, or document why a delete of this key needs no journal entry.
+- [ ] Move this repo to the sparse Repository index: `.cargo/config.toml` still names the old fs-crates index and the lock holds 12 crates from it; switch together with the consumers' wave.

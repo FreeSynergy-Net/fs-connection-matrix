@@ -10,7 +10,7 @@ license.workspace = true
 rust-version.workspace = true
 
 [dependencies]
-# Core types of the message module, by git rev (dev pin until the next module tag).
+# Core types of the message module, a registry dependency (registry `freesynergy`).
 fs-message = { version = "0.2", registry = "freesynergy" }
 fs-objects = { version = "0.5.1", registry = "freesynergy" }
 fs-kernel-interfaces = { version = "0.8.6", registry = "freesynergy" }
