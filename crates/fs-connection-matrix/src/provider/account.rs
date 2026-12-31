@@ -42,6 +42,7 @@ impl fmt::Debug for MatrixAccount {
             .field("homeserver", &origin.as_deref().unwrap_or("<not a URL>"))
             .field("user_id", &self.user_id)
             .field("names", &self.names)
+            .field("limits", &self.limits)
             .field("timeline_limit", &self.timeline_limit)
             .field("request_timeout", &self.request_timeout)
             .finish()

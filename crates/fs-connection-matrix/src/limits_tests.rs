@@ -14,15 +14,15 @@ use crate::receive::{Gap, MatrixCursor, Pending};
 fn the_default_profile_is_every_constant_the_code_had() {
     let l = Limits::default();
     let rows = [
-        (l.requests_per_call as u64, 8),
-        (l.requests_per_operation as u64, 16),
+        (u64::from(l.requests_per_call), 8),
+        (u64::from(l.requests_per_operation), 16),
         (l.retries as u64, 3),
-        (l.retry_time_factor as u64, 4),
+        (u64::from(l.retry_time_factor), 4),
         (l.events_per_fetch as u64, 500),
         (l.pages_per_fetch as u64, 20),
         (l.empty_pages_per_fetch as u64, 8),
-        (l.page_size as u64, 100),
-        (l.check_page_size as u64, 100),
+        (u64::from(l.page_size), 100),
+        (u64::from(l.check_page_size), 100),
         (l.pending_events as u64, 256),
         (l.pending_bytes as u64, 1024 * 1024),
         (l.pending_event_bytes as u64, 64 * 1024),
@@ -33,7 +33,7 @@ fn the_default_profile_is_every_constant_the_code_had() {
         (l.members_checked as u64, 500),
         (l.echo_memory as u64, 4096),
         (l.journal_fold, 512),
-        (l.default_timeline_limit as u64, 100),
+        (u64::from(l.default_timeline_limit), 100),
         (l.default_request_timeout_milliseconds, 30_000),
     ];
     for (i, (have, old)) in rows.into_iter().enumerate() {
