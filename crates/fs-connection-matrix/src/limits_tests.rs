@@ -1,10 +1,9 @@
-//! Rows for the limits profile, the names and the limiter hook.
+//! Rows for the limits profile, and the names.
 //!
 //! Pattern: none (test rows only).
 
 use std::time::Duration;
 
-use crate::limiter::{Limiter, RequestKind, WithinProfile, permit};
 use crate::limits::Limits;
 use crate::names::Names;
 use crate::provider::MatrixAccount;
@@ -153,26 +152,6 @@ fn json_fills_what_it_names_and_refuses_the_rest() {
         "an unknown field"
     );
     assert!(Limits::from_json("nonsense").is_err());
-}
-
-#[derive(Debug)]
-struct Deny;
-
-impl Limiter for Deny {
-    fn allow(&self, request: &RequestKind) -> bool {
-        *request != RequestKind::Send
-    }
-}
-
-#[test]
-fn the_limiter_can_veto_and_the_default_allows() {
-    assert!(permit(&WithinProfile, RequestKind::Send).is_ok());
-    assert!(permit(&Deny, RequestKind::Fetch).is_ok());
-    let refused = permit(&Deny, RequestKind::Send).unwrap_err();
-    assert!(
-        matches!(refused, crate::MatrixError::Limited(_)),
-        "{refused}"
-    );
 }
 
 #[test]

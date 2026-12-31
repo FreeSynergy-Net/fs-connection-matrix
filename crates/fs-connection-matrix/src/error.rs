@@ -23,9 +23,6 @@ pub enum MatrixError {
     /// A persistent store of the SDK failed.
     #[error("store: {0}")]
     Store(#[from] StoreFail),
-    /// The limiter said no before the request went out.
-    #[error("limit: {0}")]
-    Limited(String),
     /// A cursor this provider did not write.
     #[error("cursor: {0}")]
     Cursor(String),

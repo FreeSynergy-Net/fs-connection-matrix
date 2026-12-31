@@ -10,7 +10,6 @@ use matrix_sdk::ruma::{OwnedUserId, UInt};
 
 use super::MatrixProvider;
 use crate::error::{MatrixError, Result};
-use crate::limiter::RequestKind;
 use crate::receive::{Gap, MatrixCursor, Why, after_check, any_own_join};
 
 /// What one page of a check said.
@@ -35,7 +34,6 @@ impl MatrixProvider {
         options.limit = UInt::from(self.account.limits.check_page_size);
         options.filter.types = Some(vec!["m.room.member".to_owned()]);
         options.filter.senders = Some(vec![own]);
-        self.permit(RequestKind::CheckPage)?;
         let page = self.account.bounded(room.messages(options)).await?;
         let jsons = page.chunk.iter().map(|e| e.raw().json().get());
         if any_own_join(&self.account.user_id, room.room_id().as_str(), jsons) {

@@ -10,7 +10,6 @@ use matrix_sdk::ruma::{OwnedRoomId, RoomId, UInt};
 
 use super::MatrixProvider;
 use crate::error::{MatrixError, Result};
-use crate::limiter::RequestKind;
 use crate::receive::{MatrixCursor, Why};
 
 // The limits are `Limits::events_per_fetch`, `pages_per_fetch`, `page_size` and
@@ -57,7 +56,6 @@ impl MatrixProvider {
             let mut options = MessagesOptions::backward().from(gap.from.as_str());
             options.to = gap.to;
             options.limit = UInt::from(limits.page_size);
-            self.permit(RequestKind::HistoryPage)?;
             let page = match self.account.bounded(room.messages(options)).await {
                 Ok(page) => page,
                 // The server will not show this room to this account, now or later (banned,

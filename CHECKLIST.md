@@ -1,7 +1,8 @@
 # Open work – fs-connection-matrix
 
 - [ ] Adapt to the message-provider contract and the 0.7.x interfaces (the matrix-sdk move to 0.21.0 is done; the new state field `unavailable_global_profiles` of the SDK is not persisted by our own store).
-- [ ] The host fills `Limits` and `Names` from its settings object: today the crate takes a typed value or `Limits::from_json` (it has no toml dependency); wire the host format once the host contract exists, and plug the base limiter into `Limiter` (`with_limiter`).
+- [ ] The host fills `Limits` and `Names` from its settings object: today the crate takes a typed value or `Limits::from_json` (it has no toml dependency); wire the host format once the host contract exists.
+- [ ] The limiter port: the base (fs-core-connections limiter port) decides every request; four ask points (before fetch, send, plan, each /messages page of gap and check, named by `RequestKind`) get the base port when it exists; `MatrixError::Limited` comes with that head.
 - [ ] The new limits rows in `src/limits_tests.rs` and the changed unit tests were only type-checked (`cargo check --tests`), not run; run them in CI.
 - [ ] The capability list says "bridge: not built" and the crate assumes one homeserver per account with no bridged rooms or foreign identities; define how bridged rooms and puppet users are treated before any bridge is used.
 - [ ] The capability name given to the host (`fs-connection-matrix`) came from the crate name by rename only; check it against the connection naming once the contract exists.
@@ -9,7 +10,7 @@
 - [ ] Not a module yet: implement the ONE module trait or extend a base (CLAUDE.md §7a.5) after the provider contract exists.
 - [ ] Files over 200 lines (check_rust_rules warnings, 4): split when touched.
 - [ ] Move the first-slice branch to `main` after review.
-- [ ] 21.12. Matrix connection move from legacy messages · Move fs-messages-matrix (10,517 lines, matrix-sdk pinned to 0.19.1) after reading the cooperation plan and the connection contract; limits profile and limiter hook, no bridge assumptions
+- [ ] 21.12. Matrix connection move from legacy messages · Move fs-messages-matrix (10,517 lines, matrix-sdk pinned to 0.19.1) after reading the cooperation plan and the connection contract; limits profile, no bridge assumptions
 - [x] 23.12. Move 6 catch-up done as a port (registry deps fs-message 0.2, fs-objects 0.5.1, fs-kernel-interfaces 0.8.6; owned stores in the tests); the owner of the frozen-repos list was told.
 - [ ] The dehydrated-device delete in `src/store/crypto/decorate.rs` (`delete_dehydrated_device_pickle_key`) forwards to the memory store without taking `self.saving` and without journaling, unlike `delete_next_batch_token`: make it journal the same way, or document why a delete of this key needs no journal entry.
 - [ ] Move this repo to the sparse Repository index: `.cargo/config.toml` still names the old fs-crates index and the lock holds 12 crates from it; switch together with the consumers' wave.

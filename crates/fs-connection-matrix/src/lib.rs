@@ -19,7 +19,6 @@
 )]
 
 mod error;
-mod limiter;
 mod limits;
 mod limits_check;
 #[cfg(test)]
@@ -31,7 +30,6 @@ mod secret;
 pub mod store;
 
 pub use error::{MatrixError, StoreFail};
-pub use limiter::{Limiter, RequestKind, WithinProfile};
 pub use limits::Limits;
 pub use names::Names;
 pub use provider::{Invite, MatrixAccount, MatrixProvider};
